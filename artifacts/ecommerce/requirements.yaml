@@ -1,0 +1,16 @@
+packages:
+  "lucide-react": "Icons for UI"
+  "clsx": "Classname utilities"
+  "tailwind-merge": "Merge tailwind classes"
+
+images:
+  - path: "artifacts/ecommerce/public/images/hero-bg.png"
+    description: "Minimalist modern aesthetic product photography background, clean studio lighting, abstract geometric podiums, neutral off-white tones with soft shadows"
+    aspect_ratio: "16:9"
+  - path: "artifacts/ecommerce/public/images/empty-cart.png"
+    description: "3D illustration of an empty shopping cart or basket, soft pastel colors, modern minimalist clay render style"
+    aspect_ratio: "1:1"
+
+notes:
+  - using local storage to persist the cart session id
+  - fetching products and cart from the provided API hooks

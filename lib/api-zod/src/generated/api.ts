@@ -14,3 +14,187 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * Returns a list of all available products
+ * @summary List all products
+ */
+export const ListProductsQueryParams = zod.object({
+  category: zod.coerce.string().optional().describe("Filter by category"),
+  search: zod.coerce.string().optional().describe("Search by name"),
+});
+
+export const ListProductsResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string(),
+  price: zod.number(),
+  imageUrl: zod.string(),
+  category: zod.string(),
+  stock: zod.number(),
+  rating: zod.number(),
+  reviewCount: zod.number(),
+});
+export const ListProductsResponse = zod.array(ListProductsResponseItem);
+
+/**
+ * Returns a single product by ID
+ * @summary Get a single product
+ */
+export const GetProductParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetProductResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string(),
+  price: zod.number(),
+  imageUrl: zod.string(),
+  category: zod.string(),
+  stock: zod.number(),
+  rating: zod.number(),
+  reviewCount: zod.number(),
+});
+
+/**
+ * Returns the current cart and its items
+ * @summary Get the current cart
+ */
+export const GetCartQueryParams = zod.object({
+  sessionId: zod.coerce.string(),
+});
+
+export const GetCartResponse = zod.object({
+  id: zod.number(),
+  sessionId: zod.string(),
+  items: zod.array(
+    zod.object({
+      id: zod.number(),
+      cartId: zod.number(),
+      productId: zod.number(),
+      quantity: zod.number(),
+      product: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        description: zod.string(),
+        price: zod.number(),
+        imageUrl: zod.string(),
+        category: zod.string(),
+        stock: zod.number(),
+        rating: zod.number(),
+        reviewCount: zod.number(),
+      }),
+    }),
+  ),
+  total: zod.number(),
+  itemCount: zod.number(),
+});
+
+/**
+ * Adds a product to the cart
+ * @summary Add item to cart
+ */
+export const AddToCartBody = zod.object({
+  sessionId: zod.string(),
+  productId: zod.number(),
+  quantity: zod.number(),
+});
+
+export const AddToCartResponse = zod.object({
+  id: zod.number(),
+  sessionId: zod.string(),
+  items: zod.array(
+    zod.object({
+      id: zod.number(),
+      cartId: zod.number(),
+      productId: zod.number(),
+      quantity: zod.number(),
+      product: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        description: zod.string(),
+        price: zod.number(),
+        imageUrl: zod.string(),
+        category: zod.string(),
+        stock: zod.number(),
+        rating: zod.number(),
+        reviewCount: zod.number(),
+      }),
+    }),
+  ),
+  total: zod.number(),
+  itemCount: zod.number(),
+});
+
+/**
+ * Removes a product from the cart
+ * @summary Remove item from cart
+ */
+export const RemoveFromCartParams = zod.object({
+  productId: zod.coerce.number(),
+});
+
+export const RemoveFromCartQueryParams = zod.object({
+  sessionId: zod.coerce.string(),
+});
+
+export const RemoveFromCartResponse = zod.object({
+  id: zod.number(),
+  sessionId: zod.string(),
+  items: zod.array(
+    zod.object({
+      id: zod.number(),
+      cartId: zod.number(),
+      productId: zod.number(),
+      quantity: zod.number(),
+      product: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        description: zod.string(),
+        price: zod.number(),
+        imageUrl: zod.string(),
+        category: zod.string(),
+        stock: zod.number(),
+        rating: zod.number(),
+        reviewCount: zod.number(),
+      }),
+    }),
+  ),
+  total: zod.number(),
+  itemCount: zod.number(),
+});
+
+/**
+ * Removes all items from the cart
+ * @summary Clear the cart
+ */
+export const ClearCartQueryParams = zod.object({
+  sessionId: zod.coerce.string(),
+});
+
+export const ClearCartResponse = zod.object({
+  id: zod.number(),
+  sessionId: zod.string(),
+  items: zod.array(
+    zod.object({
+      id: zod.number(),
+      cartId: zod.number(),
+      productId: zod.number(),
+      quantity: zod.number(),
+      product: zod.object({
+        id: zod.number(),
+        name: zod.string(),
+        description: zod.string(),
+        price: zod.number(),
+        imageUrl: zod.string(),
+        category: zod.string(),
+        stock: zod.number(),
+        rating: zod.number(),
+        reviewCount: zod.number(),
+      }),
+    }),
+  ),
+  total: zod.number(),
+  itemCount: zod.number(),
+});

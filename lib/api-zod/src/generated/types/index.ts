@@ -6,4 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./addToCartRequest";
+export * from "./cart";
+export * from "./cartItem";
+export * from "./clearCartParams";
+export * from "./errorResponse";
+export * from "./getCartParams";
 export * from "./healthStatus";
+export * from "./listProductsParams";
+export * from "./product";
+export * from "./removeFromCartParams";

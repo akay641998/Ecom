@@ -8,3 +8,65 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface Product {
+  id: number;
+  name: string;
+  description: string;
+  price: number;
+  imageUrl: string;
+  category: string;
+  stock: number;
+  rating: number;
+  reviewCount: number;
+}
+
+export interface CartItem {
+  id: number;
+  cartId: number;
+  productId: number;
+  quantity: number;
+  product: Product;
+}
+
+export interface Cart {
+  id: number;
+  sessionId: string;
+  items: CartItem[];
+  total: number;
+  itemCount: number;
+}
+
+export interface AddToCartRequest {
+  sessionId: string;
+  productId: number;
+  quantity: number;
+}
+
+export interface ErrorResponse {
+  error: string;
+  message: string;
+}
+
+export type ListProductsParams = {
+  /**
+   * Filter by category
+   */
+  category?: string;
+  /**
+   * Search by name
+   */
+  search?: string;
+};
+
+export type GetCartParams = {
+  sessionId: string;
+};
+
+export type RemoveFromCartParams = {
+  sessionId: string;
+};
+
+export type ClearCartParams = {
+  sessionId: string;
+};

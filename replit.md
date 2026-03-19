@@ -2,7 +2,7 @@
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+pnpm workspace monorepo using TypeScript. E-commerce website with a React frontend and Express backend. Includes a Dockerfile and nginx.conf for GitHub CI/CD and OpenShift image builds.
 
 ## Stack
 
@@ -14,83 +14,120 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Database**: PostgreSQL + Drizzle ORM
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **Build**: esbuild (CJS bundle for backend), Vite (frontend)
+- **Frontend**: React 19 + Vite + TailwindCSS + shadcn/ui
+- **Docker**: Multi-stage Dockerfile + nginx.conf (OpenShift-compatible)
 
 ## Structure
 
 ```text
 artifacts-monorepo/
 ├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
+│   ├── api-server/         # Express API server (products, cart, health routes)
+│   └── ecommerce/          # React + Vite e-commerce frontend
 ├── lib/                    # Shared libraries
 │   ├── api-spec/           # OpenAPI spec + Orval codegen config
 │   ├── api-client-react/   # Generated React Query hooks
 │   ├── api-zod/            # Generated Zod schemas from OpenAPI
 │   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+│       └── src/schema/
+│           ├── products.ts # Products table
+│           └── carts.ts    # Carts & cart_items tables
+├── scripts/                # Utility scripts
+│   └── src/seed.ts         # Database seed with 12 sample products
+├── Dockerfile              # Multi-stage Docker build (frontend + backend → nginx)
+├── nginx.conf              # Nginx config: serves React SPA, proxies /api to Express
+├── pnpm-workspace.yaml
+├── tsconfig.base.json
+├── tsconfig.json
+└── package.json
 ```
+
+## E-Commerce Features
+
+### Frontend Pages
+- **Home** (`/`): Hero banner, product grid with category filter (All, Electronics, Clothing, Home, Sports), search by name
+- **Product Detail** (`/products/:id`): Full product info, quantity selector, add to cart
+- **Cart** (`/cart`): Item list with quantity controls, totals, remove items
+- **Checkout** (`/checkout`): Order confirmation page
+
+### API Endpoints (Express on `/api`)
+- `GET /api/healthz` — Health check
+- `GET /api/products` — List products (filter by category, search)
+- `GET /api/products/:id` — Get single product
+- `GET /api/cart?sessionId=` — Get/create cart
+- `POST /api/cart` — Create new cart (returns sessionId)
+- `POST /api/cart/items` — Add product to cart
+- `DELETE /api/cart/items/:productId?sessionId=` — Remove item from cart
+- `DELETE /api/cart/clear?sessionId=` — Clear cart
+
+### Database Schema
+- `products` — id, name, description, price, image_url, category, stock, rating, review_count
+- `carts` — id, session_id
+- `cart_items` — id, cart_id, product_id, quantity
+
+## Docker & Nginx (for GitHub/OpenShift)
+
+### Building the Image
+```bash
+docker build -t shopnow:latest .
+docker run -p 8080:8080 -e DATABASE_URL=<your-url> shopnow:latest
+```
+
+### OpenShift Deployment
+The image is OpenShift-compatible:
+- Runs on port **8080** (non-privileged)
+- nginx configured to write temp files to `/tmp/` (writable by any UID)
+- All file permissions set for group root (GID 0) — works with arbitrary UIDs
+
+### nginx.conf
+- Serves React SPA at `/`
+- Proxies `/api/*` to the Node.js backend on `127.0.0.1:3001`
+- Static asset caching (1 year, immutable)
+- SPA fallback: all non-API routes serve `index.html`
+- `/health` endpoint for liveness probes
 
 ## TypeScript & Composite Projects
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references.
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
+- **Always typecheck from the root** — run `pnpm run typecheck`
+- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck
+- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array
 
 ## Root Scripts
 
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
+- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages
 - `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
+- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks from OpenAPI spec
+- `pnpm --filter @workspace/db run push` — push DB schema changes
+- `pnpm --filter @workspace/scripts run seed` — seed 12 sample products
 
 ## Packages
 
 ### `artifacts/api-server` (`@workspace/api-server`)
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
+Express 5 API server with ecommerce routes.
 
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
+- Routes: `health.ts`, `products.ts`, `cart.ts`
+- Depends on: `@workspace/db`, `@workspace/api-zod`, `uuid`
+
+### `artifacts/ecommerce` (`@workspace/ecommerce`)
+
+React 19 + Vite frontend with TailwindCSS and shadcn/ui components.
+
+- Pages: Home, ProductDetail, Cart, Checkout
+- Hooks: `use-cart-session.ts`, `use-shop.ts`
+- Dependencies: `@workspace/api-client-react`, `lucide-react`, `clsx`, `tailwind-merge`
 
 ### `lib/db` (`@workspace/db`)
 
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
-
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
-
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
+Database layer using Drizzle ORM with PostgreSQL. Exports schema for products, carts, cart_items.
 
 ### `lib/api-spec` (`@workspace/api-spec`)
 
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
-
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
-
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
+Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config. Run `pnpm --filter @workspace/api-spec run codegen` to regenerate.
 
 ### `scripts` (`@workspace/scripts`)
 
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+Utility scripts. `src/seed.ts` seeds 12 sample products across Electronics, Clothing, Home, Sports categories.
