@@ -62,12 +62,25 @@ FROM nginx:1.27-alpine AS production
 # ---- Install Node.js (for running the Express backend) ----
 RUN apk add --no-cache nodejs npm
 
-# ---- Create a non-root user for OpenShift compatibility ----
-# OpenShift runs containers with arbitrary UIDs (often > 100000).
-# nginx requires write access to /var/cache/nginx and /var/run.
-# We fix permissions so any UID in the "root" group can write.
+# ---- Non-root user setup for OpenShift compatibility ----
+#
+# OpenShift Security Context Constraints (SCC) run containers with an
+# arbitrary UID from the project's UID range (typically 1000000000+),
+# always in the root group (GID 0).
+#
+# nginx's master process needs to bind port 8080 (non-privileged) and
+# write to cache/log dirs. We:
+#   1. Relax ownership/permissions on required dirs so any UID in GID 0 can write.
+#   2. Set USER 1001 as the explicit non-root fallback for plain Docker / Podman.
+#      OpenShift will override this with its arbitrary UID — that is expected
+#      and works correctly because of the group-writable permissions below.
+#
+# For stricter SCC requirements (restricted vs. anyuid), consult your OpenShift
+# cluster administrator. The "restricted" SCC will override USER 1001 anyway.
 RUN chown -R 0:0 /var/cache/nginx /var/run /var/log/nginx /etc/nginx/conf.d \
-    && chmod -R g+rwX /var/cache/nginx /var/run /var/log/nginx /etc/nginx/conf.d
+                 /usr/share/nginx/html \
+    && chmod -R g+rwX /var/cache/nginx /var/run /var/log/nginx /etc/nginx/conf.d \
+                      /usr/share/nginx/html
 
 WORKDIR /app
 
@@ -79,6 +92,10 @@ COPY --from=frontend-builder /app/artifacts/ecommerce/dist /usr/share/nginx/html
 
 # Copy custom nginx configuration
 COPY nginx.conf /etc/nginx/nginx.conf
+
+# Run as UID 1001 (non-root) for Docker/Podman compatibility.
+# OpenShift will override this with its own arbitrary UID — that's intentional.
+USER 1001
 
 # Expose port 8080 (non-privileged, OpenShift-safe)
 EXPOSE 8080
