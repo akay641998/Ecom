@@ -16,7 +16,7 @@ export function useShopCart() {
 
   const cartQuery = useGetCart(
     { sessionId: sessionId! },
-    { query: { enabled: !!sessionId, staleTime: 1000 * 60 * 5 } }
+    { query: { enabled: !!sessionId, staleTime: 1000 * 60 * 5, queryKey: ["cart", sessionId] } }
   );
 
   const invalidateCart = () => {

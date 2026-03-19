@@ -25,6 +25,7 @@ RUN pnpm install --frozen-lockfile
 RUN pnpm --filter @workspace/api-spec run codegen
 
 # Build the frontend (outputs to artifacts/ecommerce/dist)
+# BASE_PATH defaults to "/" when not set — no env var needed for Docker builds
 RUN pnpm --filter @workspace/ecommerce run build
 
 # =========================================================

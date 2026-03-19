@@ -10,7 +10,7 @@ export default function ProductDetail() {
   const [quantity, setQuantity] = useState(1);
   
   const { data: product, isLoading, isError } = useGetProduct(productId, {
-    query: { enabled: !!productId }
+    query: { enabled: !!productId, queryKey: ["product", productId] }
   });
   
   const { addToCart, isAdding } = useShopCart();
